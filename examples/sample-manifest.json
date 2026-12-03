@@ -1,0 +1,46 @@
+{
+  "title": "The Last Lantern of Neo-Belém",
+  "logline": "A young river courier delivers a bioluminescent seed across a floating neon market before sunrise.",
+  "styleAnchor": "hand-painted anime film still, young courier in a yellow waterproof poncho, wet cobblestones reflecting cyan and amber lanterns, misty Amazon river twilight",
+  "model": "flux",
+  "width": 1280,
+  "height": 720,
+  "narration": {
+    "enabled": false,
+    "voice": "nova"
+  },
+  "panels": [
+    {
+      "number": 1,
+      "shotType": "Establishing Wide Shot",
+      "cameraMove": "Slow drone push-in",
+      "prompt": "Floating night market along a wide misty river with glowing wooden boats and hanging lanterns",
+      "caption": "Dawn is twenty minutes away and the floating market is already packing up.",
+      "dialogue": "If this seed doesn't reach the greenhouse before first light, it goes dormant for another year."
+    },
+    {
+      "number": 2,
+      "shotType": "Medium Shot",
+      "cameraMove": "Tracking side shot",
+      "prompt": "Courier weaving swiftly through hanging paper lanterns holding a glass jar with a softly glowing emerald seed",
+      "caption": "She sprints across the creaking wooden boardwalk clutching the glass lantern.",
+      "dialogue": "Make way! Coming through!"
+    },
+    {
+      "number": 3,
+      "shotType": "Close-Up",
+      "cameraMove": "Static with rack focus",
+      "prompt": "Hands opening the glass jar as tiny glowing spores rise into the humid air, warm light on determined eyes",
+      "caption": "At the rooftop conservatory, the jar opens and golden-green light spills upward.",
+      "dialogue": "Right on time."
+    },
+    {
+      "number": 4,
+      "shotType": "Wide Pull-Back Shot",
+      "cameraMove": "Slow crane up",
+      "prompt": "Sun rising over the river as the glass conservatory blooms with luminous emerald vines visible from across the city",
+      "caption": "First sunlight hits the glass dome and the whole riverfront glows back.",
+      "dialogue": ""
+    }
+  ]
+}

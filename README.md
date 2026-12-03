@@ -1,2 +1,44 @@
-# polli-storyboard-skill
-Agent Skill (agentskills.io) that turns any story idea into a multi-panel illustrated storyboard with AI art &amp; narration via Pollinations.ai (Quest #20020)
+# Polli Storyboard — Agent Skill for Illustrated Storyboards
+
+[![Made with pollinations.ai](https://raw.githubusercontent.com/pollinations/pollinations/main/packages/ui/src/brand/badge-made-with.svg)](https://pollinations.ai/?ref=badge)
+
+**Polli Storyboard** is an open [Agent Skill](https://agentskills.io) built for Pollinations Quest `#20020`. Give your coding agent (Claude Code, Codex, Cursor, Windsurf, or OpenCode) any story pitch, ad concept, or short-film idea — it plans a consistent multi-panel shot list, generates matching panel artwork and optional voiceover narration via [pollinations.ai](https://pollinations.ai), and builds a self-contained HTML storyboard viewer.
+
+## Features
+
+- **Standard Agent Skills Format**: Drop-in `SKILL.md` with supporting `references/` and `scripts/`.
+- **Visual Style Consistency**: Locks a shared character/palette/lighting anchor across every generated panel.
+- **Zero-Key Auth via Pollinations CLI**: Uses [`@pollinations/cli`](https://www.npmjs.com/package/@pollinations/cli) (`polli`) or the user's own Pollinations balance (`POLLINATIONS_API_KEY`) — no hardcoded secrets.
+- **Multi-Modal Output**: Combines Pollinations image generation (`flux` / `gptimage`) with optional TTS voiceover (`openai-audio`) and compiles an interactive, print-ready `storyboard.html`.
+
+## Install
+
+Copy this skill into your agent's skills directory:
+
+```bash
+# Claude Code / Codex / generic Agent Skills
+git clone https://github.com/ericbatistasilva/polli-storyboard-skill.git ~/.agents/skills/polli-storyboard
+```
+
+Then ask your agent:
+
+> "Use the polli-storyboard skill to create a 4-panel cyberpunk rain-market storyboard."
+
+## Run the Builder Script Directly
+
+```bash
+# Authenticate once with your own Pollinations balance
+npx @pollinations/cli auth login
+
+# Build the sample storyboard
+node scripts/build_storyboard.mjs examples/sample-manifest.json ./out
+```
+
+Open `./out/storyboard.html` in your browser to view, play narration, or print to PDF.
+
+## Repository Layout
+
+- `SKILL.md` — Agent Skill specification and creative workflow
+- `references/shot-guide.md` — Cinematography framing, lighting, and character-consistency guide
+- `scripts/build_storyboard.mjs` — Zero-dependency Node.js script that calls `gen.pollinations.ai` and builds `storyboard.html`
+- `examples/sample-manifest.json` — Example 4-panel storyboard manifest
