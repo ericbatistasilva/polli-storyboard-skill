@@ -1,22 +1,19 @@
 #!/usr/bin/env node
 /**
- * Build an illustrated HTML storyboard using Pollinations.ai image & audio APIs.
- * Zero external dependencies — requires Node.js 18+.
+ * Build an illustrated HTML storyboard using the official Pollinations CLI (`polli`).
+ * Uses Pollinations device-flow sign-in (`polli auth login`) — no manual API keys required.
+ * Zero external npm dependencies — requires Node.js 18+.
  *
  * Usage:
  *   node scripts/build_storyboard.mjs <manifest.json> [output-dir]
  */
 
+import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { promisify } from 'node:util';
 
-const IMAGE_BASE = 'https://gen.pollinations.ai/image';
-const AUDIO_ENDPOINT = 'https://gen.pollinations.ai/v1/audio/speech';
-
-function getAuthHeaders() {
-  const key = process.env.POLLINATIONS_API_KEY?.trim();
-  return key ? { Authorization: `Bearer ${key}` } : {};
-}
+const execFileAsync = promisify(execFile);
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -27,62 +24,78 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-async function generatePanelImage(panel, manifest, outDir) {
+async function resolvePolliRunner() {
+  try {
+    await execFileAsync('polli', ['--version']);
+    return { cmd: 'polli', prefixArgs: [] };
+  } catch {
+    return { cmd: 'npx', prefixArgs: ['-y', '@pollinations/cli@latest'] };
+  }
+}
+
+async function runPolli(runner, args) {
+  const { stdout, stderr } = await execFileAsync(runner.cmd, [...runner.prefixArgs, ...args], {
+    maxBuffer: 10 * 1024 * 1024
+  });
+  return { stdout, stderr };
+}
+
+async function ensureAuthenticated(runner) {
+  try {
+    await runPolli(runner, ['auth', 'status']);
+  } catch {
+    throw new Error(
+      'Not signed in to Pollinations. Run `polli auth login` (or `polli --json auth login --no-browser` for agents) first.'
+    );
+  }
+}
+
+async function generatePanelImage(runner, panel, manifest, outDir) {
   const fullPrompt = [panel.shotType, panel.prompt, manifest.styleAnchor]
     .filter(Boolean)
     .join(', ');
   const model = panel.model || manifest.model || 'flux';
-  const width = manifest.width || 1280;
-  const height = manifest.height || 720;
-  const seed = panel.seed ?? 1000 + Number(panel.number || 1);
+  const width = String(manifest.width || 1280);
+  const height = String(manifest.height || 720);
+  const seed = String(panel.seed ?? 1000 + Number(panel.number || 1));
 
-  const params = new URLSearchParams({
-    model,
-    width: String(width),
-    height: String(height),
-    seed: String(seed),
-    nologo: 'true'
-  });
-
-  const url = `${IMAGE_BASE}/${encodeURIComponent(fullPrompt)}?${params.toString()}`;
-  const res = await fetch(url, { headers: getAuthHeaders() });
-  if (!res.ok) {
-    throw new Error(`Image generation failed for panel ${panel.number}: HTTP ${res.status}`);
-  }
-
-  const buf = Buffer.from(await res.arrayBuffer());
   const filename = `panel-${String(panel.number).padStart(2, '0')}.jpg`;
-  await fs.writeFile(path.join(outDir, filename), buf);
+  const outPath = path.join(outDir, filename);
+
+  await runPolli(runner, [
+    'gen',
+    'image',
+    fullPrompt,
+    '--model',
+    model,
+    '--width',
+    width,
+    '--height',
+    height,
+    '--seed',
+    seed,
+    '--output',
+    outPath
+  ]);
+
   return filename;
 }
 
-async function generatePanelAudio(panel, manifest, outDir) {
+async function generatePanelAudio(runner, panel, manifest, outDir) {
   const text = (panel.dialogue || panel.caption || '').trim();
   if (!text) return null;
 
   const voice = manifest.narration?.voice || 'nova';
-  const res = await fetch(AUDIO_ENDPOINT, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...getAuthHeaders()
-    },
-    body: JSON.stringify({
-      model: 'openai-audio',
-      voice,
-      input: text
-    })
-  });
+  const filename = `panel-${String(panel.number).padStart(2, '0')}.mp3`;
+  const outPath = path.join(outDir, filename);
 
-  if (!res.ok) {
-    console.warn(`Audio skipped for panel ${panel.number}: HTTP ${res.status}`);
+  try {
+    await runPolli(runner, ['gen', 'audio', text, '--voice', voice, '--output', outPath]);
+    return filename;
+  } catch (err) {
+    console.warn(`Audio skipped for panel ${panel.number}: ${err instanceof Error ? err.message : String(err)}`);
     return null;
   }
-
-  const buf = Buffer.from(await res.arrayBuffer());
-  const filename = `panel-${String(panel.number).padStart(2, '0')}.mp3`;
-  await fs.writeFile(path.join(outDir, filename), buf);
-  return filename;
 }
 
 function buildHtml(manifest, renderedPanels) {
@@ -163,6 +176,9 @@ async function main() {
     process.exit(1);
   }
 
+  const runner = await resolvePolliRunner();
+  await ensureAuthenticated(runner);
+
   const raw = await fs.readFile(manifestPath, 'utf8');
   const manifest = JSON.parse(raw);
   if (!Array.isArray(manifest.panels) || manifest.panels.length === 0) {
@@ -174,9 +190,9 @@ async function main() {
 
   for (const panel of manifest.panels) {
     console.log(`Generating panel #${panel.number}...`);
-    const imageFile = await generatePanelImage(panel, manifest, outDir);
+    const imageFile = await generatePanelImage(runner, panel, manifest, outDir);
     const audioFile = manifest.narration?.enabled
-      ? await generatePanelAudio(panel, manifest, outDir)
+      ? await generatePanelAudio(runner, panel, manifest, outDir)
       : null;
     renderedPanels.push({ ...panel, imageFile, audioFile });
   }

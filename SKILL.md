@@ -1,11 +1,12 @@
 ---
 name: polli-storyboard
-description: Turn any story idea, ad pitch, or short-film concept into a visually consistent multi-panel illustrated storyboard with AI panel artwork, optional voiceover narration, and a self-contained HTML viewer using Pollinations.ai models.
+description: Turn any story idea, ad pitch, or short-film concept into a visually consistent multi-panel illustrated storyboard with AI panel artwork, optional voiceover narration, and a self-contained HTML viewer using the official Pollinations CLI (polli).
 license: MIT
-compatibility: Requires Node.js 18+ and either @pollinations/cli (`polli`) authentication or a user-supplied POLLINATIONS_API_KEY.
+compatibility: Requires Node.js 18+ and the official @pollinations/cli (`polli`) signed in via Pollinations device-flow authentication.
+allowed-tools: Bash(polli *) Bash(node *)
 metadata:
   author: ericbatistasilva
-  version: "1.0.0"
+  version: "1.1.0"
   quest: "#20020"
 ---
 
@@ -15,39 +16,40 @@ Use this skill when the user wants to turn a story pitch, comic idea, explainer 
 
 ## Workflow
 
-### 1. Plan the Shot List & Style Anchor
-Before generating any images, read `references/shot-guide.md` and design a JSON manifest with:
+### 1. Sign In with Pollinations (BYOP via `polli` CLI)
+Never ask the user to paste an API key. Ensure the official `@pollinations/cli` is available and signed in:
+
+```bash
+polli auth status
+```
+
+If not signed in, run agent-assisted device-flow login so the user approves access in their browser and spends from their own Pollinations balance:
+
+```bash
+polli --json auth login --no-browser
+```
+
+Show the user the verification URL and user code from stderr until login completes with `{"authenticated":true}`.
+
+### 2. Plan the Shot List & Style Anchor
+Read `references/shot-guide.md` and design a JSON manifest (`storyboard.json`) with:
 - `title`: Short project title
 - `logline`: 1-sentence story premise
 - `styleAnchor`: A concise visual style lock repeated across every panel (art medium, color palette, lighting, lens/aspect feel, and recurring character appearance)
 - `model`: Pollinations image model (default `"flux"`)
 - `width` / `height`: Panel dimensions (default `1280` x `720` for 16:9 cinematic frames)
-- `narration`: Optional `{ "enabled": true, "voice": "nova" }` to generate spoken voiceover per panel
-- `panels`: Array of 4 to 8 panels, each with:
-  - `number`: Panel index (`1..N`)
-  - `shotType`: e.g. `"Establishing Wide Shot"`, `"Medium Close-Up"`, `"Over-the-Shoulder"`
-  - `cameraMove`: e.g. `"Slow push-in"`, `"Static"`, `"Pan right"`
-  - `prompt`: Scene action and subject composition (combined automatically with `styleAnchor`)
-  - `caption`: Short action/beat description
-  - `dialogue`: Optional spoken line or voiceover narration
-
-### 2. Verify Pollinations Access (BYOP)
-Never hardcode an API key. Check that the user is signed in via `@pollinations/cli` (`npx @pollinations/cli auth status`) or has `POLLINATIONS_API_KEY` set in their environment so generation runs against their own Pollinations balance.
+- `narration`: Optional `{ "enabled": true, "voice": "nova" }` to generate spoken voiceover per panel via `polli gen audio`
+- `panels`: Array of 4 to 8 panels, each with `number`, `shotType`, `cameraMove`, `prompt`, `caption`, and optional `dialogue`
 
 ### 3. Generate Panels & Build Viewer
-Write the manifest to `storyboard.json` and run:
+Run the builder script, which verifies `polli auth status` and invokes `polli gen image` (and `polli gen audio` when narration is enabled) directly:
 
 ```bash
 node scripts/build_storyboard.mjs storyboard.json ./storyboard-out
 ```
 
-The script:
-1. Calls `https://gen.pollinations.ai/image/<encoded-prompt>?model=<model>&width=<w>&height=<h>&seed=<seed>&nologo=true` for each panel and saves `panel-01.jpg`, `panel-02.jpg`, etc.
-2. When `narration.enabled` is `true`, calls `POST https://gen.pollinations.ai/v1/audio/speech` for each panel's dialogue/caption and saves `panel-01.mp3`, etc.
-3. Compiles a clean, responsive, dark-mode `storyboard.html` viewer with keyboard navigation, play-all narration mode, and print-to-PDF support.
-
 ### 4. Review & Deliver
-Open or inspect `./storyboard-out/storyboard.html` and report:
+Inspect `./storyboard-out/storyboard.html` and report:
 - Output folder and `storyboard.html` path
 - Number of panels generated and model used
-- Any panel that the user may want to regenerate with a tweaked prompt or seed
+- Any panel the user may want to regenerate with a tweaked prompt or seed
